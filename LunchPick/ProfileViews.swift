@@ -115,6 +115,8 @@ struct ProfileView: View {
     @EnvironmentObject private var profile: Profile
     @State private var note: String?
     @State private var showAdmin = false
+    @State private var askDone = false
+    @State private var sayGoToMeals = false
     @State private var feedback = ""
     @State private var thanks: String?
     /// Changed to redraw after Firebase reports a confirmed email.
@@ -163,12 +165,24 @@ struct ProfileView: View {
                     UsualChips()
                     LabelWarning()
                 }
+                PrimaryButton(title: "Done picking?") { askDone = true }
+                    .padding(.top, 8)
             }
             .padding(20)
             .frame(maxWidth: 640)
             .frame(maxWidth: .infinity)
         }
         .background(Color.page)
+        .alert("Done picking?", isPresented: $askDone) {
+            Button("Yes") {
+                // The next message can only appear once this one has closed.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { sayGoToMeals = true }
+            }
+            Button("Not yet", role: .cancel) {}
+        }
+        .alert("Go to the Meals tab at the bottom.", isPresented: $sayGoToMeals) {
+            Button("OK") {}
+        }
         .sheet(isPresented: $showAdmin) { AdminView().environmentObject(profile) }
         .id(checks)
     }
