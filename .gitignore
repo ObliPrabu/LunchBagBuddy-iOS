@@ -1,0 +1,6 @@
+build/
+*.xcodeproj/
+.DS_Store
+GoogleService-Info.plist
+LunchPick/GoogleService-Info.plist
+LunchPick/Admin.plist

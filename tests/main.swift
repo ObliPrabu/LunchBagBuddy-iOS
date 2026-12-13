@@ -1,0 +1,43 @@
+// Plain checks for the picking rules. Run with ./tests/run.sh - no simulator needed.
+let everything = Set(LunchData.foods.map(\.id))
+func all(_ rules: Rules) -> [Idea] { Meal.allCases.flatMap { LunchPicker.ideas($0, picked: everything, rules: rules) } }
+
+precondition(LunchPicker.ideas(.lunch, picked: [], rules: Rules()).isEmpty)
+precondition(LunchPicker.ideas(.lunch, picked: ["bread", "cheese"], rules: Rules()).first?.dish.name == "Grilled cheese")
+for allergen in Set(LunchData.foods.flatMap(\.allergens)) {
+    let bad = Set(LunchData.foods.filter { $0.allergens.contains(allergen) }.map(\.id))
+    precondition(all(Rules(blockedAllergens: [allergen])).allSatisfy { bad.isDisjoint(with: $0.dish.needs) })
+}
+for food in everything {
+    precondition(all(Rules(blockedFoods: [food])).allSatisfy { !$0.dish.needs.contains(food) })
+}
+let kinds = Dictionary(uniqueKeysWithValues: LunchData.foods.map { ($0.id, $0.kind) })
+for diet in Diet.allCases {
+    for meal in Meal.allCases {
+        let found = LunchPicker.ideas(meal, picked: everything, rules: Rules(diet: diet))
+        precondition(found.count >= 3, "\(diet) \(meal)")
+        precondition(found.allSatisfy { $0.dish.needs.allSatisfy { !diet.excluded.contains(kinds[$0]!) } })
+    }
+}
+let bread = LunchData.foods.first { $0.id == "bread" }!
+precondition(bread.label(glutenFree: true) == "Gluten-free bread" && bread.label(glutenFree: false) == "Bread")
+precondition(Set(LunchData.dishes.map(\.name)).count == LunchData.dishes.count)
+precondition(LunchData.dishes.allSatisfy { everything.isSuperset(of: $0.needs) })
+Catalog.replace(
+    foods: [Food(id: "a1", name: "Kiwi", group: "Fruit", allergens: [], kind: "plant", emoji: "K"),
+            Food(id: "a2", name: "Odd", group: "Fruit", allergens: ["Moonbeams"], kind: "plant", emoji: "O")],
+    dishes: [Dish(name: "Kiwi cup", needs: ["a1"], meals: ["snack"], how: "Cut it up."),
+             Dish(name: "Odd cup", needs: ["a2"], meals: ["snack"], how: "No.")])
+precondition(LunchPicker.ideas(.snack, picked: ["a1", "a2"], rules: Rules()).map(\.dish.name) == ["Kiwi cup"])
+precondition(LunchPicker.ideas(.snack, picked: ["a1"], rules: Rules(blockedFoods: ["a1"])).isEmpty)
+for meal in Meal.allCases {
+    let easy = LunchPicker.ideas(meal, picked: everything, rules: Rules(), maxEffort: 1)
+    precondition(easy.allSatisfy { $0.dish.effort == 1 })
+}
+precondition(LunchData.dishes.allSatisfy { !$0.steps.isEmpty })
+precondition(LunchData.foods.allSatisfy { !$0.amount.isEmpty })
+let grilled = LunchData.dishes.first { $0.name == "Grilled cheese" }!
+let next = LunchPicker.another(than: grilled, missing: ["bread"], meal: .lunch, have: everything, rules: Rules(), maxEffort: 3)
+precondition(next != nil && !next!.needs.contains("bread"))
+precondition(LunchPicker.another(than: grilled, missing: everything, meal: .lunch, have: everything, rules: Rules(), maxEffort: 3) == nil)
+print("All checks passed")
