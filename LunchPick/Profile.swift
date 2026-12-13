@@ -37,6 +37,7 @@ final class Profile: ObservableObject {
         Online.loadCatalog { self.catalogVersion += 1 }
     }
 
+    @Published var cuisine: Cuisine { didSet { defaults.set(cuisine.rawValue, forKey: "cuisine") } }
     @Published var meal: Meal { didSet { defaults.set(meal.rawValue, forKey: "meal") } }
     @Published var picked: Set<String> { didSet { save(picked, "picked") } }
     @Published var blockedFoods: Set<String> { didSet { save(blockedFoods, "blockedFoods") } }
@@ -55,6 +56,7 @@ final class Profile: ObservableObject {
         diet = Diet(rawValue: d.string(forKey: "diet") ?? "") ?? .everything
         glutenFree = d.bool(forKey: "glutenFree")
         appearance = Appearance(rawValue: d.string(forKey: "appearance") ?? "") ?? .auto
+        cuisine = Cuisine(rawValue: d.string(forKey: "cuisine") ?? "") ?? .any
         meal = Meal(rawValue: d.string(forKey: "meal") ?? "") ?? .lunch
         picked = load("picked")
         blockedFoods = load("blockedFoods")

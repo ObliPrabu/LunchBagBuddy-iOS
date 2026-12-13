@@ -40,4 +40,11 @@ let grilled = LunchData.dishes.first { $0.name == "Grilled cheese" }!
 let next = LunchPicker.another(than: grilled, missing: ["bread"], meal: .lunch, have: everything, rules: Rules(), maxEffort: 3)
 precondition(next != nil && !next!.needs.contains("bread"))
 precondition(LunchPicker.another(than: grilled, missing: everything, meal: .lunch, have: everything, rules: Rules(), maxEffort: 3) == nil)
+for cuisine in Cuisine.allCases where cuisine != .any {
+    for meal in Meal.allCases {
+        let found = LunchPicker.ideas(meal, picked: [], rules: Rules(), cuisine: cuisine)
+        precondition(!found.isEmpty, "\(cuisine) \(meal)")
+        precondition(found.allSatisfy { $0.dish.cuisines.contains(cuisine.id) })
+    }
+}
 print("All checks passed")

@@ -80,7 +80,8 @@ struct RecipeView: View {
         let have = profile.picked.union(profile.usual)
             .union(shown.needs.filter { ticked.contains("food:\($0)") })
         guard let next = LunchPicker.another(than: shown, missing: Set(missing), meal: meal, have: have,
-                                             rules: profile.rules, maxEffort: profile.effort) else {
+                                             rules: profile.rules, maxEffort: profile.effort,
+                                             cuisine: shown.cuisines.contains(profile.cuisine.id) ? profile.cuisine : .any) else {
             nothingElse = true
             return
         }

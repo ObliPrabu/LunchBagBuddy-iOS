@@ -67,6 +67,18 @@ struct MealsView: View {
                               selected: [String(profile.effort)]) { profile.effort = Int($0) ?? 3 }
                     }
 
+                    Menu {
+                        Picker("Cuisine", selection: $profile.cuisine) {
+                            ForEach(Cuisine.allCases) { Text($0.title).tag($0) }
+                        }
+                    } label: {
+                        Text("\u{1F30D} Cuisine: \(profile.cuisine.title)  \u{25BE}")
+                            .font(.title3.bold())
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 12)
+                            .background(Color.card, in: RoundedRectangle(cornerRadius: 14))
+                    }
+
                     foodCard
 
                     PrimaryButton(title: "What should I make?") {
@@ -94,6 +106,7 @@ struct MealsView: View {
         .onChange(of: profile.picked) { _ in shown = nil }
         .onChange(of: profile.usual) { _ in shown = nil }
         .onChange(of: profile.effort) { _ in shown = nil }
+        .onChange(of: profile.cuisine) { _ in shown = nil }
         .onChange(of: profile.meal) { _ in shown = nil }
         .onChange(of: profile.diet) { _ in shown = nil }
         .onChange(of: profile.blockedFoods) { _ in shown = nil }
@@ -112,8 +125,11 @@ struct MealsView: View {
         let usual = profile.usual.subtracting(unsafe)
         // Only what is normally given, so the list stays short.
         let short = !usual.isEmpty && !allFoods
+        // The ordinary foods are in every cuisine; its own extras join them.
+        let cuisine = profile.cuisine
         let foods = Catalog.foods.filter {
-            !unsafe.contains($0.id) && (!short || usual.contains($0.id) || profile.picked.contains($0.id))
+            !unsafe.contains($0.id) && (cuisine == .any || $0.cuisines.isEmpty || $0.cuisines.contains(cuisine.id))
+                && (!short || usual.contains($0.id) || profile.picked.contains($0.id) || $0.cuisines.contains(cuisine.id))
         }
         let groups = foods.map(\.group).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
         return Card {
@@ -151,6 +167,9 @@ struct MealsView: View {
 
     private var nothingFound: String {
         let unsafe = LunchPicker.unsafeFoods(profile.rules)
+        if profile.cuisine != .any {
+            return "No \(profile.cuisine.title) \(profile.meal.title.lowercased()) fits. Try another meal, or a different answer above."
+        }
         if profile.picked.union(profile.usual).subtracting(unsafe).isEmpty { return "Pick at least one food first." }
         if profile.effort < 3 {
             return "Nothing that easy with these foods. Try adding a food, or pick a different answer above."
@@ -162,7 +181,7 @@ struct MealsView: View {
     private func findIdeas() -> [Idea] {
         let picked = profile.picked.subtracting(LunchPicker.unsafeFoods(profile.rules))
         return LunchPicker.ideas(profile.meal, picked: picked.isEmpty ? profile.usual : picked,
-                                 rules: profile.rules, maxEffort: profile.effort)
+                                 rules: profile.rules, maxEffort: profile.effort, cuisine: profile.cuisine)
     }
 
     private func scroll(_ scroller: ScrollViewProxy) {
