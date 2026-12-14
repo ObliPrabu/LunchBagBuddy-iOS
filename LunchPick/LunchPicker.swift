@@ -20,7 +20,9 @@ struct Food: Identifiable {
     }
 }
 
-struct Dish {
+struct Dish: Identifiable {
+    var id: String { name }
+
     let name: String
     let needs: [String]
     let meals: Set<String>
@@ -110,6 +112,31 @@ enum LunchPicker {
             .map(\.id))
     }
 
+    static let days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]
+
+    /// Lunches for Monday to Friday: different dishes, safe for this kid and never
+    /// ones they turned down. Liked ones come first, then those needing least
+    /// beyond what is normally given. Ties are shuffled so weeks differ.
+    static func planWeek(rules: Rules, usual: Set<String>, liked: Set<String>, disliked: Set<String>) -> [Dish] {
+        let unsafe = unsafeFoods(rules)
+        func rank(_ dish: Dish) -> (Int, Int) {
+            (liked.contains(dish.name) ? 0 : 1, dish.needs.filter { !usual.contains($0) }.count)
+        }
+        let found = Catalog.dishes
+            .filter { $0.meals.contains(Meal.lunch.id) && unsafe.isDisjoint(with: $0.needs) && !disliked.contains($0.name) }
+            .shuffled()
+            .sorted { rank($0) < rank($1) }
+        return Array(found.prefix(days.count))
+    }
+
+    /// How long to set a timer for a step, or nil if it names no time. The lower number, to check early.
+    static func stepMinutes(_ step: String) -> Int? {
+        if let found = step.range(of: #"\d+(?: (?:to|or) \d+)? (?:more )?minutes?"#, options: .regularExpression) {
+            return Int(step[found].prefix { $0.isNumber })
+        }
+        return step.range(of: #"\b1 hour\b"#, options: .regularExpression) != nil ? 60 : nil
+    }
+
     static func isSafe(_ dish: Dish, _ rules: Rules) -> Bool {
         unsafeFoods(rules).isDisjoint(with: dish.needs)
     }
@@ -131,7 +158,7 @@ enum LunchPicker {
     /// Choosing a cuisine is asking to see its dishes, so those are all listed
     /// however much shopping they need.
     static func ideas(_ meal: Meal, picked: Set<String>, rules: Rules, maxEffort: Int = 3,
-                      cuisine: Cuisine = .any) -> [Idea] {
+                      cuisine: Cuisine = .any, liked: Set<String> = [], disliked: Set<String> = []) -> [Idea] {
         let unsafe = unsafeFoods(rules)
         let safePicked = picked.subtracting(unsafe)
         return Catalog.dishes
@@ -140,6 +167,11 @@ enum LunchPicker {
             .map { dish in Idea(dish: dish, missing: dish.needs.filter { !safePicked.contains($0) }) }
             .filter { cuisine != .any || $0.missing.count <= maxMissing }
             .sorted { a, b in
+                // What the kid turned down goes last, what they enjoyed comes first.
+                let noA = disliked.contains(a.dish.name), noB = disliked.contains(b.dish.name)
+                if noA != noB { return noB }
+                let yesA = liked.contains(a.dish.name), yesB = liked.contains(b.dish.name)
+                if yesA != yesB { return yesA }
                 if a.missing.count != b.missing.count { return a.missing.count < b.missing.count }
                 let usedA = a.dish.needs.count - a.missing.count
                 let usedB = b.dish.needs.count - b.missing.count

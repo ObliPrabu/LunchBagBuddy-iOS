@@ -30,6 +30,7 @@ struct DishCard: View {
                 Label(saved ? "Saved" : "Save to favorites", systemImage: saved ? "heart.fill" : "heart")
             }
             .buttonStyle(.bordered)
+            DishExtras(dish: dish, missing: missing)
         }
         .sheet(isPresented: $cooking) { RecipeView(dish: dish).environmentObject(profile) }
     }
@@ -53,6 +54,7 @@ struct MealsView: View {
                 VStack(alignment: .leading, spacing: 12) {
                     AppearanceButton()
                     Text("What's for \(profile.meal.title.lowercased())?").font(.largeTitle.bold())
+                    KidPicker()
                     if !tags.isEmpty {
                         Text(tags.joined(separator: "  •  ")).font(.footnote.bold()).foregroundStyle(Color.brand)
                     }
@@ -89,7 +91,9 @@ struct MealsView: View {
                     Button("Surprise me") {
                         let ideas = findIdeas()
                         let fewest = ideas.first?.missing.count
-                        shown = ideas.filter { $0.missing.count == fewest }.shuffled().prefix(1).map(\.id)
+                        let best = ideas.filter { $0.missing.count == fewest }
+                        let liked = best.filter { !profile.disliked.contains($0.dish.name) }
+                        shown = (liked.isEmpty ? best : liked).shuffled().prefix(1).map(\.id)
                         scroll(scroller)
                     }
                     .frame(maxWidth: .infinity)
@@ -104,6 +108,7 @@ struct MealsView: View {
         }
         // Old ideas may now be unsafe or out of date.
         .onChange(of: profile.picked) { _ in shown = nil }
+        .onChange(of: profile.kid) { _ in shown = nil }
         .onChange(of: profile.usual) { _ in shown = nil }
         .onChange(of: profile.effort) { _ in shown = nil }
         .onChange(of: profile.cuisine) { _ in shown = nil }
@@ -181,7 +186,8 @@ struct MealsView: View {
     private func findIdeas() -> [Idea] {
         let picked = profile.picked.subtracting(LunchPicker.unsafeFoods(profile.rules))
         return LunchPicker.ideas(profile.meal, picked: picked.isEmpty ? profile.usual : picked,
-                                 rules: profile.rules, maxEffort: profile.effort, cuisine: profile.cuisine)
+                                 rules: profile.rules, maxEffort: profile.effort, cuisine: profile.cuisine,
+                                 liked: profile.liked, disliked: profile.disliked)
     }
 
     private func scroll(_ scroller: ScrollViewProxy) {
@@ -202,6 +208,7 @@ struct FavoritesView: View {
             VStack(alignment: .leading, spacing: 12) {
                 AppearanceButton()
                 Text("Favorites").font(.largeTitle.bold())
+                KidPicker()
                 if saved.isEmpty {
                     Text("Tap the heart on any idea to keep it here.").foregroundStyle(.secondary)
                 }

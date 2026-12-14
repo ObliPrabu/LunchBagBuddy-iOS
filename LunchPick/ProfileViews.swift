@@ -154,7 +154,8 @@ struct ProfileView: View {
                     }
                 }
                 feedbackCard
-                Text("How your kid eats").font(.headline).padding(.top, 8)
+                KidsCard()
+                Text("How \(profile.name(profile.kid)) eats").font(.headline).padding(.top, 8)
                 DietChoices()
                 Card {
                     Text("Allergies").font(.title2.bold())

@@ -47,4 +47,16 @@ for cuisine in Cuisine.allCases where cuisine != .any {
         precondition(found.allSatisfy { $0.dish.cuisines.contains(cuisine.id) })
     }
 }
+let plain = LunchPicker.ideas(.lunch, picked: everything, rules: Rules())
+let rated = LunchPicker.ideas(.lunch, picked: everything, rules: Rules(),
+                              liked: [plain.last!.dish.name], disliked: [plain.first!.dish.name])
+precondition(rated.first!.dish.name == plain.last!.dish.name && rated.last!.dish.name == plain.first!.dish.name)
+let vegan = Rules(diet: .vegan, blockedAllergens: ["Peanut"])
+let week = LunchPicker.planWeek(rules: vegan, usual: [], liked: ["Chickpea salad"], disliked: ["Avocado toast"])
+precondition(Set(week.map(\.name)).count == 5 && week.first!.name == "Chickpea salad")
+precondition(week.allSatisfy { LunchPicker.isSafe($0, vegan) && $0.meals.contains("lunch") && $0.name != "Avocado toast" })
+precondition(LunchPicker.stepMinutes("usually 8 to 12 minutes.") == 8)
+precondition(LunchPicker.stepMinutes("Cook 2 more minutes.") == 2)
+precondition(LunchPicker.stepMinutes("Freeze for about 1 hour until firm.") == 60)
+precondition(LunchPicker.stepMinutes("Wait 30 seconds.") == nil)
 print("All checks passed")

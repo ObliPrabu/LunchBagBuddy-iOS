@@ -13,6 +13,8 @@ struct RootView: View {
             } else {
                 TabView {
                     MealsView().tabItem { Label("Meals", systemImage: "fork.knife") }
+                    WeekView().tabItem { Label("Week", systemImage: "calendar") }
+                    ShoppingView().tabItem { Label("Shopping", systemImage: "cart.fill") }
                     FavoritesView().tabItem { Label("Favorites", systemImage: "heart.fill") }
                     ProfileView().tabItem { Label("Profile", systemImage: "person.fill") }
                 }
