@@ -36,7 +36,7 @@ targets:
         CODE_SIGN_STYLE: Automatic
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         # REVERSED_CLIENT_ID from GoogleService-Info.plist.
-        GOOGLE_REVERSED_CLIENT_ID: "com.googleusercontent.apps.476021105331-nf99k2hpa8s5k4lcp6hnn2sabfmsgr4c"
+        GOOGLE_REVERSED_CLIENT_ID: "com.googleusercontent.apps.476021105331-kumoi5ucq20s412hu4il6juimu29j3pb"
     info:
       path: Info.plist
       properties:
