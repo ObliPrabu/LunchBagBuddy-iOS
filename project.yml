@@ -27,7 +27,7 @@ targets:
         product: GoogleSignInSwift
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.obliprabu.lunchpick
+        PRODUCT_BUNDLE_IDENTIFIER: com.obliprabu.lunchbagbuddy
         MARKETING_VERSION: "1.0"
         CURRENT_PROJECT_VERSION: "1"
         TARGETED_DEVICE_FAMILY: "1,2"
