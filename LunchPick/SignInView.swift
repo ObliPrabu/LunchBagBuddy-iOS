@@ -47,8 +47,8 @@ struct SignInView: View {
         google
         Button("Continue without an account") { profile.entered = true }
             .padding(.top, 12)
-        Text("Your child's food choices stay on this phone.")
-            .font(.footnote).foregroundStyle(.secondary)
+        Text("Sign in to keep your choices on all your devices. Without an account they stay on this one.")
+            .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
     }
 
     @ViewBuilder

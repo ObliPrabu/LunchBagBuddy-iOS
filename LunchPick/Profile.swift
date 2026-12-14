@@ -120,6 +120,66 @@ final class Profile: ObservableObject {
         if answer == false { disliked.insert(dish) } else { disliked.remove(dish) }
     }
 
+    // ---- the same on all your devices ----
+
+    private static let lists = ["blockedFoods", "blockedAllergens", "usual", "favorites", "liked", "disliked"]
+
+    /// Everything that follows the account, in the shape Android uses too.
+    func export() -> [String: Any] {
+        let saved: [[String: Any]] = kids.sorted().map { id in
+            var kid: [String: Any] = [
+                "id": id,
+                "name": name(id),
+                "diet": defaults.string(forKey: key("diet", id)) ?? Diet.everything.rawValue,
+                "glutenFree": defaults.bool(forKey: key("glutenFree", id)),
+                "plan": defaults.dictionary(forKey: key("plan", id)) as? [String: String] ?? [:],
+            ]
+            for list in Self.lists { kid[list] = (defaults.stringArray(forKey: key(list, id)) ?? []).sorted() }
+            return kid
+        }
+        return ["setUp": setUp, "shopping": shopping.sorted(), "bought": bought.sorted(), "kids": saved]
+    }
+
+    /// Replaces what is on this device with a copy from the account.
+    func restore(_ data: [String: Any]) {
+        guard let saved = data["kids"] as? [[String: Any]] else { return }
+        let ids = saved.compactMap { $0["id"] as? Int }
+        guard !ids.isEmpty else { return }
+        wipeKids()
+        var newNames: [String: String] = [:]
+        for kid in saved {
+            guard let id = kid["id"] as? Int else { continue }
+            newNames[String(id)] = kid["name"] as? String
+            defaults.set(kid["diet"] as? String, forKey: key("diet", id))
+            defaults.set(kid["glutenFree"] as? Bool ?? false, forKey: key("glutenFree", id))
+            defaults.set(kid["plan"] as? [String: String] ?? [:], forKey: key("plan", id))
+            for list in Self.lists { defaults.set(kid[list] as? [String] ?? [], forKey: key(list, id)) }
+        }
+        kids = ids
+        names = newNames
+        shopping = Set(data["shopping"] as? [String] ?? [])
+        bought = Set(data["bought"] as? [String] ?? [])
+        setUp = data["setUp"] as? Bool ?? false
+        choose(ids.contains(kid) ? kid : ids[0])
+    }
+
+    /// Empties the saved kids and lists, so one account's family never lands in another's.
+    func forget() {
+        wipeKids()
+        kids = [0]
+        names = [:]
+        shopping = []
+        bought = []
+        setUp = false
+        choose(0)
+    }
+
+    private func wipeKids() {
+        for id in kids {
+            for name in Self.lists + ["diet", "glutenFree", "plan"] { defaults.removeObject(forKey: key(name, id)) }
+        }
+    }
+
     init() {
         let d = UserDefaults.standard
         func load(_ key: String) -> Set<String> { Set(d.stringArray(forKey: key) ?? []) }

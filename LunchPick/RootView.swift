@@ -25,8 +25,16 @@ struct RootView: View {
         .onAppear {
             profile.appearance.apply()
             Online.checkIn()
+            Sync.shared.start(profile)
             profile.reloadCatalog()
         }
-        .onChange(of: profile.entered) { entered in if entered { Online.checkIn() } }
+        .onChange(of: profile.entered) { entered in
+            if entered {
+                Online.checkIn()
+                Sync.shared.start(profile)
+            } else {
+                Sync.shared.stop()
+            }
+        }
     }
 }
