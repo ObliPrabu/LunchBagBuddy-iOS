@@ -120,6 +120,30 @@ final class Profile: ObservableObject {
         if answer == false { disliked.insert(dish) } else { disliked.remove(dish) }
     }
 
+    /// The code of the family this account shares, or nil when it keeps its own.
+    @Published var family: String? = UserDefaults.standard.string(forKey: "family") {
+        didSet { defaults.set(family, forKey: "family") }
+    }
+
+    /// Whether this device reminds you at 6 pm about tomorrow's lunch.
+    @Published var remind: Bool = UserDefaults.standard.bool(forKey: "remind") {
+        didSet { defaults.set(remind, forKey: "remind") }
+    }
+
+    /// "Name: dish" for each kid with a safe lunch planned that day.
+    func lunches(_ day: String) -> [String] {
+        kids.sorted().compactMap { id in
+            guard let planned = (defaults.dictionary(forKey: key("plan", id)) as? [String: String])?[day],
+                  // A dish that can't be checked against the allergies isn't shown.
+                  let dish = Catalog.dishes.first(where: { $0.name == planned }) else { return nil }
+            func list(_ name: String) -> Set<String> { Set(defaults.stringArray(forKey: key(name, id)) ?? []) }
+            let diet = Diet(rawValue: defaults.string(forKey: key("diet", id)) ?? "") ?? .everything
+            let rules = Rules(diet: diet, blockedFoods: list("blockedFoods"), blockedAllergens: list("blockedAllergens"))
+            guard LunchPicker.isSafe(dish, rules) else { return nil }
+            return kids.count > 1 ? "\(name(id)): \(planned)" : planned
+        }
+    }
+
     // ---- the same on all your devices ----
 
     private static let lists = ["blockedFoods", "blockedAllergens", "usual", "favorites", "liked", "disliked"]

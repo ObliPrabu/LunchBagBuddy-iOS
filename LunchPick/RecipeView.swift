@@ -27,6 +27,7 @@ struct RecipeView: View {
             VStack(alignment: .leading, spacing: 12) {
                 Button("Back") { dismiss() }
                 Text(shown.name).font(.largeTitle.bold())
+                Label("About \(LunchPicker.dishMinutes(shown)) min", systemImage: "clock").foregroundStyle(.secondary)
                 Card {
                     Text("Ingredients").font(.headline)
                     Text("For one kid").font(.footnote).foregroundStyle(.secondary)

@@ -3,6 +3,7 @@ import SwiftUI
 /// Sign in first, then the setup questions, then the three tabs.
 struct RootView: View {
     @StateObject private var profile = Profile()
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         Group {
@@ -28,6 +29,8 @@ struct RootView: View {
             Sync.shared.start(profile)
             profile.reloadCatalog()
         }
+        .onChange(of: scenePhase) { _ in Planned.publish(profile) }
+        .onChange(of: profile.plan) { _ in Planned.publish(profile) }
         .onChange(of: profile.entered) { entered in
             if entered {
                 Online.checkIn()

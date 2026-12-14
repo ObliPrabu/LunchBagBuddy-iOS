@@ -15,6 +15,8 @@ struct DishCard: View {
         Card {
             Text(dish.needs.compactMap { foodsByID[$0]?.emoji }.joined(separator: " ")).font(.title)
             Text(dish.name).font(.title3.bold())
+            Label("About \(LunchPicker.dishMinutes(dish)) min", systemImage: "clock")
+                .font(.subheadline).foregroundStyle(.secondary)
             if let missing {
                 Text(missing.isEmpty ? "✓ You have everything" : "You also need: \(labels(missing))")
                     .font(.footnote.bold()).foregroundStyle(Color.brand)
@@ -47,6 +49,7 @@ struct MealsView: View {
     @State private var shown: [String]?
     @State private var showMore = false
     @State private var allFoods = false
+    @State private var searching = false
 
     var body: some View {
         ScrollViewReader { scroller in
@@ -55,6 +58,11 @@ struct MealsView: View {
                     AppearanceButton()
                     Text("What's for \(profile.meal.title.lowercased())?").font(.largeTitle.bold())
                     KidPicker()
+                    Button { searching = true } label: {
+                        Label("Search dishes", systemImage: "magnifyingglass").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+                    .sheet(isPresented: $searching) { SearchView().environmentObject(profile) }
                     if !tags.isEmpty {
                         Text(tags.joined(separator: "  •  ")).font(.footnote.bold()).foregroundStyle(Color.brand)
                     }
@@ -223,5 +231,42 @@ struct FavoritesView: View {
             .frame(maxWidth: .infinity)
         }
         .background(Color.page)
+    }
+}
+
+struct SearchView: View {
+    @EnvironmentObject private var profile: Profile
+    @Environment(\.dismiss) private var dismiss
+    @State private var query = ""
+    @State private var cooking: Dish?
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 10) {
+                Button("Close") { dismiss() }
+                Text("Search").font(.largeTitle.bold())
+                TextField("Dish or food", text: $query)
+                    .autocorrectionDisabled()
+                    .padding(14)
+                    .background(Color.card, in: RoundedRectangle(cornerRadius: 12))
+                let found = LunchPicker.search(query, rules: profile.rules)
+                if found.isEmpty && !query.isEmpty { Text("Nothing found for this kid.").foregroundStyle(.secondary) }
+                ForEach(found.prefix(25)) { dish in
+                    Button { cooking = dish } label: {
+                        HStack {
+                            Text(dish.name).font(.headline)
+                            Spacer()
+                            Text("\(LunchPicker.dishMinutes(dish)) min").foregroundStyle(.secondary)
+                        }
+                        .padding(14)
+                        .background(Color.card, in: RoundedRectangle(cornerRadius: 12))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(20)
+        }
+        .background(Color.page)
+        .sheet(item: $cooking) { RecipeView(dish: $0).environmentObject(profile) }
     }
 }

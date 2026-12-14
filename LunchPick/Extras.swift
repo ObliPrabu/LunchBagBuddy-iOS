@@ -198,6 +198,12 @@ struct ShoppingView: View {
                 if items.isEmpty {
                     Text("Nothing to buy. Add foods here, or from a dish or your week.").foregroundStyle(.secondary)
                 } else {
+                    let wanted = items.filter { !profile.bought.contains($0.id) }
+                    if !wanted.isEmpty {
+                        ShareLink("Send the list", item: "Shopping list\n" + wanted
+                            .map { "- \($0.label(glutenFree: profile.glutenFree))" }.joined(separator: "\n"))
+                            .buttonStyle(.bordered)
+                    }
                     Card {
                         ForEach(items) { food in
                             let done = profile.bought.contains(food.id)

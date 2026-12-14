@@ -154,6 +154,8 @@ struct ProfileView: View {
                     }
                 }
                 feedbackCard
+                ReminderCard()
+                if Account.email != nil { FamilyCard() }
                 KidsCard()
                 Text("How \(profile.name(profile.kid)) eats").font(.headline).padding(.top, 8)
                 DietChoices()
@@ -168,6 +170,7 @@ struct ProfileView: View {
                 }
                 PrimaryButton(title: "Done picking?") { askDone = true }
                     .padding(.top, 8)
+                DeleteButton()
             }
             .padding(20)
             .frame(maxWidth: 640)

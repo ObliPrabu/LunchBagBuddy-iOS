@@ -137,6 +137,24 @@ enum LunchPicker {
         return step.range(of: #"\b1 hour\b"#, options: .regularExpression) != nil ? 60 : nil
     }
 
+    /// Roughly how long a dish takes: the timed steps plus a little for getting things ready.
+    static func dishMinutes(_ dish: Dish) -> Int {
+        let total = dish.steps.reduce(0) { $0 + (stepMinutes($1) ?? 0) } + (dish.effort == 3 ? 10 : 5)
+        return (total + 4) / 5 * 5
+    }
+
+    /// Safe dishes whose name, or one of whose foods, contains `query`.
+    static func search(_ query: String, rules: Rules) -> [Dish] {
+        let wanted = query.trimmingCharacters(in: .whitespaces).lowercased()
+        if wanted.isEmpty { return [] }
+        let names = Dictionary(Catalog.foods.map { ($0.id, $0.name.lowercased()) }) { first, _ in first }
+        let unsafe = unsafeFoods(rules)
+        return Catalog.dishes
+            .filter { unsafe.isDisjoint(with: $0.needs) }
+            .filter { dish in dish.name.lowercased().contains(wanted) || dish.needs.contains { names[$0]?.contains(wanted) == true } }
+            .sorted { $0.name < $1.name }
+    }
+
     static func isSafe(_ dish: Dish, _ rules: Rules) -> Bool {
         unsafeFoods(rules).isDisjoint(with: dish.needs)
     }

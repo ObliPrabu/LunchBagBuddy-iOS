@@ -25,6 +25,8 @@ targets:
         product: GoogleSignIn
       - package: GoogleSignIn
         product: GoogleSignInSwift
+      - target: LunchWidget
+        platformFilter: iOS
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.obliprabu.lunchbagbuddy
@@ -33,6 +35,7 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         SWIFT_VERSION: "5.0"
         SUPPORTS_MACCATALYST: YES
+        CODE_SIGN_ENTITLEMENTS: App.entitlements
         "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": Mac.entitlements
         DEVELOPMENT_TEAM: "PS8DGXJ8S8"
         CODE_SIGN_STYLE: Automatic
@@ -50,3 +53,25 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight, UIInterfaceOrientationPortraitUpsideDown]
         CFBundleURLTypes:
           - CFBundleURLSchemes: [$(GOOGLE_REVERSED_CLIENT_ID)]
+  LunchWidget:
+    type: app-extension
+    platform: iOS
+    sources: [Widget]
+    info:
+      path: Widget-Info.plist
+      properties:
+        CFBundleDisplayName: LunchBag Buddy
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.obliprabu.lunchbagbuddy.widget
+        CODE_SIGN_ENTITLEMENTS: Widget.entitlements
+        DEVELOPMENT_TEAM: "PS8DGXJ8S8"
+        CODE_SIGN_STYLE: Automatic
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
