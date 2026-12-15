@@ -154,6 +154,7 @@ struct ProfileView: View {
                     }
                 }
                 feedbackCard
+                TriesCard()
                 ReminderCard()
                 if Account.email != nil { FamilyCard() }
                 KidsCard()

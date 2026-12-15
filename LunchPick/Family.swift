@@ -184,6 +184,7 @@ struct DeleteButton: View {
                     return
                 }
             }
+            PhotoStore.deleteAll()
             // Leaving the screen shows the welcome page, which says it all.
             profile.forget()
             profile.family = nil

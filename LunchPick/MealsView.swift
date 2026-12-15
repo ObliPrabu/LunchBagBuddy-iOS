@@ -14,6 +14,10 @@ struct DishCard: View {
     var body: some View {
         Card {
             Text(dish.needs.compactMap { foodsByID[$0]?.emoji }.joined(separator: " ")).font(.title)
+            if profile.photoVersion >= 0, let photo = PhotoStore.load(dish.name) {
+                Image(uiImage: photo).resizable().scaledToFill().frame(height: 200).clipped()
+                    .clipShape(RoundedRectangle(cornerRadius: 12)).accessibilityLabel("Photo of \(dish.name)")
+            }
             Text(dish.name).font(.title3.bold())
             Label("About \(LunchPicker.dishMinutes(dish)) min", systemImage: "clock")
                 .font(.subheadline).foregroundStyle(.secondary)
@@ -50,6 +54,7 @@ struct MealsView: View {
     @State private var showMore = false
     @State private var allFoods = false
     @State private var searching = false
+    @State private var useUp = false
 
     var body: some View {
         ScrollViewReader { scroller in
@@ -63,6 +68,12 @@ struct MealsView: View {
                     }
                     .buttonStyle(.bordered)
                     .sheet(isPresented: $searching) { SearchView().environmentObject(profile) }
+                    DueBanner()
+                    Chips(items: [("budget", "\u{1F4B0} Budget dishes"), ("useup", "\u{1F961} Use up what I picked (any meal)")],
+                          selected: Set([profile.budget ? "budget" : nil, useUp ? "useup" : nil].compactMap { $0 })) {
+                        if $0 == "budget" { profile.budget.toggle() } else { useUp.toggle() }
+                        shown = nil
+                    }
                     if !tags.isEmpty {
                         Text(tags.joined(separator: "  •  ")).font(.footnote.bold()).foregroundStyle(Color.brand)
                     }
@@ -193,9 +204,14 @@ struct MealsView: View {
     /// Today's taps, or what is normally given when nothing is tapped.
     private func findIdeas() -> [Idea] {
         let picked = profile.picked.subtracting(LunchPicker.unsafeFoods(profile.rules))
+        if useUp {
+            return LunchPicker.useUp(picked: picked.isEmpty ? profile.usual : picked, rules: profile.rules,
+                                     maxEffort: profile.effort, budget: profile.budget,
+                                     liked: profile.liked, disliked: profile.disliked)
+        }
         return LunchPicker.ideas(profile.meal, picked: picked.isEmpty ? profile.usual : picked,
                                  rules: profile.rules, maxEffort: profile.effort, cuisine: profile.cuisine,
-                                 liked: profile.liked, disliked: profile.disliked)
+                                 liked: profile.liked, disliked: profile.disliked, budget: profile.budget)
     }
 
     private func scroll(_ scroller: ScrollViewProxy) {

@@ -69,6 +69,32 @@ enum Diet: String, CaseIterable, Identifiable {
     }
 }
 
+/// How many times a kid has been offered a new food, how often they ate some, and when last.
+struct Tried: Equatable {
+    var offered = 0
+    var ate = 0
+    var lastDay = 0
+
+    static let maxOffers = 10
+    static let gapDays = 3
+
+    /// Worth offering again: not today, and not given up on. Kids often need a dozen tries.
+    func due(_ today: Int) -> Bool { offered < Tried.maxOffers && today - lastDay >= Tried.gapDays }
+
+    func offered(ate eaten: Bool, _ today: Int) -> Tried {
+        Tried(offered: offered + 1, ate: ate + (eaten ? 1 : 0), lastDay: today)
+    }
+
+    /// Saved as one piece of text so it syncs like the other lists.
+    func encode(_ food: String) -> String { "\(food):\(offered):\(ate):\(lastDay)" }
+
+    static func decode(_ text: String) -> (String, Tried)? {
+        let parts = text.split(separator: ":", omittingEmptySubsequences: false).map(String.init)
+        guard parts.count == 4, let offered = Int(parts[1]), let ate = Int(parts[2]), let last = Int(parts[3]) else { return nil }
+        return (parts[0], Tried(offered: offered, ate: ate, lastDay: last))
+    }
+}
+
 /// `any` shows everything.
 enum Cuisine: String, CaseIterable, Identifiable {
     case any, american, mexican, italian, indian, chinese, japanese, korean, mediterranean, thai, filipino
@@ -105,6 +131,41 @@ struct Idea: Identifiable {
 enum LunchPicker {
     static let maxMissing = 2
 
+    /// Foods that cost more, so dishes without them are the budget ones.
+    static let pricey: Set<String> = [
+        "salmon", "shrimp", "crab", "lamb", "whitefish", "avocado", "mango", "pineapple", "berries",
+        "almondbutter", "falafel", "paneer", "beef", "feta", "mozzarella", "edamame",
+    ]
+
+    static func isBudget(_ dish: Dish) -> Bool { pricey.isDisjoint(with: dish.needs) }
+
+    /// Dishes for any meal that use up what is picked, most of it first. For when the
+    /// fridge needs clearing rather than a meal needs choosing.
+    static func useUp(picked: Set<String>, rules: Rules, maxEffort: Int = 3, budget: Bool = false,
+                      liked: Set<String> = [], disliked: Set<String> = []) -> [Idea] {
+        let unsafe = unsafeFoods(rules)
+        let have = picked.subtracting(unsafe)
+        return Catalog.dishes
+            .filter { $0.effort <= maxEffort && unsafe.isDisjoint(with: $0.needs) && (!budget || isBudget($0))
+                && !have.isDisjoint(with: $0.needs) }
+            .map { dish in Idea(dish: dish, missing: dish.needs.filter { !have.contains($0) }) }
+            .filter { $0.missing.count <= maxMissing }
+            .sorted { a, b in
+                let noA = disliked.contains(a.dish.name), noB = disliked.contains(b.dish.name)
+                if noA != noB { return noB }
+                let yesA = liked.contains(a.dish.name), yesB = liked.contains(b.dish.name)
+                if yesA != yesB { return yesA }
+                let usedA = a.dish.needs.count - a.missing.count, usedB = b.dish.needs.count - b.missing.count
+                if usedA != usedB { return usedA > usedB }
+                if a.missing.count != b.missing.count { return a.missing.count < b.missing.count }
+                return a.dish.name < b.dish.name
+            }
+    }
+
+    /// What goes in the lunchbox besides the main dish.
+    static let packing = ["\u{1F964} A drink", "\u{1F34E} A fruit", "\u{1F36A} A snack", "\u{1F944} A spoon or fork",
+                          "\u{1F9FB} A napkin", "\u{2744}\u{FE0F} An ice pack"]
+
     static func unsafeFoods(_ rules: Rules) -> Set<String> {
         Set(Catalog.foods
             .filter { rules.blockedFoods.contains($0.id) || rules.diet.excluded.contains($0.kind)
@@ -117,13 +178,14 @@ enum LunchPicker {
     /// Lunches for Monday to Friday: different dishes, safe for this kid and never
     /// ones they turned down. Liked ones come first, then those needing least
     /// beyond what is normally given. Ties are shuffled so weeks differ.
-    static func planWeek(rules: Rules, usual: Set<String>, liked: Set<String>, disliked: Set<String>) -> [Dish] {
+    static func planWeek(rules: Rules, usual: Set<String>, liked: Set<String>, disliked: Set<String>,
+                         budget: Bool = false) -> [Dish] {
         let unsafe = unsafeFoods(rules)
         func rank(_ dish: Dish) -> (Int, Int) {
             (liked.contains(dish.name) ? 0 : 1, dish.needs.filter { !usual.contains($0) }.count)
         }
         let found = Catalog.dishes
-            .filter { $0.meals.contains(Meal.lunch.id) && unsafe.isDisjoint(with: $0.needs) && !disliked.contains($0.name) }
+            .filter { $0.meals.contains(Meal.lunch.id) && unsafe.isDisjoint(with: $0.needs) && !disliked.contains($0.name) && (!budget || isBudget($0)) }
             .shuffled()
             .sorted { rank($0) < rank($1) }
         return Array(found.prefix(days.count))
@@ -176,11 +238,12 @@ enum LunchPicker {
     /// Choosing a cuisine is asking to see its dishes, so those are all listed
     /// however much shopping they need.
     static func ideas(_ meal: Meal, picked: Set<String>, rules: Rules, maxEffort: Int = 3,
-                      cuisine: Cuisine = .any, liked: Set<String> = [], disliked: Set<String> = []) -> [Idea] {
+                      cuisine: Cuisine = .any, liked: Set<String> = [], disliked: Set<String> = [],
+                      budget: Bool = false) -> [Idea] {
         let unsafe = unsafeFoods(rules)
         let safePicked = picked.subtracting(unsafe)
         return Catalog.dishes
-            .filter { $0.meals.contains(meal.id) && $0.effort <= maxEffort && unsafe.isDisjoint(with: $0.needs)
+            .filter { $0.meals.contains(meal.id) && $0.effort <= maxEffort && (!budget || isBudget($0)) && unsafe.isDisjoint(with: $0.needs)
                 && (cuisine == .any ? !safePicked.isDisjoint(with: $0.needs) : $0.cuisines.contains(cuisine.id)) }
             .map { dish in Idea(dish: dish, missing: dish.needs.filter { !safePicked.contains($0) }) }
             .filter { cuisine != .any || $0.missing.count <= maxMissing }

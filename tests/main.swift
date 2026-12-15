@@ -63,4 +63,17 @@ precondition(LunchPicker.dishMinutes(LunchData.dishes.first { $0.name == "Turkey
 precondition(LunchPicker.dishMinutes(LunchData.dishes.first { $0.name == "Lentil soup" }!) >= 30)
 precondition(LunchPicker.search("grilled", rules: Rules()).contains { $0.name == "Grilled cheese" })
 precondition(LunchPicker.search("cheese", rules: Rules(blockedAllergens: ["Dairy"])).isEmpty)
+for meal in Meal.allCases {
+    let cheap = LunchPicker.ideas(meal, picked: everything, rules: Rules(), budget: true)
+    precondition(cheap.count >= 3 && cheap.allSatisfy { LunchPicker.isBudget($0.dish) }, "budget \(meal)")
+}
+precondition(LunchPicker.planWeek(rules: Rules(), usual: [], liked: [], disliked: [], budget: true).count == 5)
+let used = LunchPicker.useUp(picked: ["potato", "chicken", "carrot", "peas"], rules: Rules())
+precondition(used.first?.dish.name == "Chicken and potatoes" && used.allSatisfy { $0.missing.count <= LunchPicker.maxMissing })
+precondition(LunchPicker.useUp(picked: ["chicken"], rules: Rules(diet: .vegan)).isEmpty)
+let kiwi = Tried(offered: 1, ate: 0, lastDay: 100)
+precondition(!kiwi.due(102) && kiwi.due(103) && !Tried(offered: 10, ate: 2, lastDay: 0).due(1000))
+let again = kiwi.offered(ate: true, 103)
+precondition(again == Tried(offered: 2, ate: 1, lastDay: 103))
+precondition(Tried.decode(again.encode("kiwi"))?.0 == "kiwi" && Tried.decode(again.encode("kiwi"))?.1 == again)
 print("All checks passed")

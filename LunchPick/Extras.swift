@@ -86,6 +86,7 @@ struct DishExtras: View {
             }
             .buttonStyle(.bordered)
         }
+        PhotoButton(dish: dish.name)
         if let missing, !missing.isEmpty {
             Button {
                 profile.shopping.formUnion(missing)
@@ -114,6 +115,7 @@ struct WeekView: View {
                 Text("This week").font(.largeTitle.bold())
                 KidPicker()
                 Text("School lunches, Monday to Friday.").foregroundStyle(.secondary)
+                PackingCard()
                 PrimaryButton(title: "Fill my week") {
                     if profile.plan.isEmpty { fill() } else { replacing = true }
                 }
@@ -179,7 +181,7 @@ struct WeekView: View {
 
     private func fill() {
         let week = LunchPicker.planWeek(rules: profile.rules, usual: profile.usual, liked: profile.liked,
-                                        disliked: profile.disliked)
+                                        disliked: profile.disliked, budget: profile.budget)
         profile.plan = Dictionary(uniqueKeysWithValues: zip(LunchPicker.days, week.map(\.name)))
     }
 }
@@ -261,5 +263,92 @@ private struct AddToListView: View {
             .padding(20)
         }
         .background(Color.page)
+    }
+}
+
+// ---- new foods, packing ----
+
+/// Foods that are due to be offered again.
+struct DueBanner: View {
+    @EnvironmentObject private var profile: Profile
+
+    var body: some View {
+        let foods = Dictionary(Catalog.foods.map { ($0.id, $0) }) { first, _ in first }
+        let due = profile.tried.filter { $0.value.due(Profile.today) }.keys.sorted().compactMap { foods[$0] }
+        if !due.isEmpty {
+            Card {
+                Text("Time to offer again").font(.title3.bold())
+                Text(due.map { "\($0.emoji) \($0.name)" }.joined(separator: ", "))
+                Text("Tap Profile, then Trying new foods, to log how it went.").font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+    }
+}
+
+struct TriesCard: View {
+    @EnvironmentObject private var profile: Profile
+
+    var body: some View {
+        let foods = Dictionary(Catalog.foods.map { ($0.id, $0) }) { first, _ in first }
+        let unsafe = LunchPicker.unsafeFoods(profile.rules)
+        Card {
+            Text("Trying new foods").font(.title2.bold())
+            Text("Kids often need 8 to 15 tries before they accept a new food. Offer it every few days, and we'll remind you.")
+                .foregroundStyle(.secondary)
+            ForEach(profile.tried.keys.sorted(), id: \.self) { id in
+                if let food = foods[id], let tried = profile.tried[id] {
+                    Text("\(food.emoji) \(food.name)").font(.headline).padding(.top, 8)
+                    Text("Offered \(tried.offered) time(s), ate some \(tried.ate). "
+                         + (tried.offered >= Tried.maxOffers ? "That's plenty of tries."
+                            : tried.due(Profile.today) ? "Ready to offer again." : "Try again in a few days."))
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    Chips(items: [("ate", "\u{1F60B} Ate some"), ("no", "\u{1F645} Not today")], selected: []) {
+                        profile.offer(id, ate: $0 == "ate")
+                    }
+                    Button("Stop trying") { profile.stopTrying(id) }.buttonStyle(.bordered)
+                }
+            }
+            Menu {
+                ForEach(Catalog.foods.filter { profile.tried[$0.id] == nil && !unsafe.contains($0.id) }) { food in
+                    Button("\(food.emoji) \(food.name)") {
+                        // Starts as if offered a few days ago, so it shows as ready today.
+                        profile.tries.insert(Tried(offered: 0, ate: 0, lastDay: Profile.today - Tried.gapDays).encode(food.id))
+                    }
+                }
+            } label: {
+                Label("Add a food to try", systemImage: "plus")
+            }
+            .buttonStyle(.bordered)
+        }
+    }
+}
+
+struct PackingCard: View {
+    @EnvironmentObject private var profile: Profile
+
+    var body: some View {
+        let weekday = Calendar.current.component(.weekday, from: Date()) - 2
+        let main = LunchPicker.days.indices.contains(weekday) ? profile.lunches(LunchPicker.days[weekday]) : []
+        let packed = profile.packed
+        Card {
+            Text("Pack the lunchbox").font(.title3.bold())
+            Text("Ticks reset every morning.").font(.footnote).foregroundStyle(.secondary)
+            ForEach(main.map { "\u{1F371} \($0)" } + LunchPicker.packing, id: \.self) { item in
+                let done = packed.contains(item)
+                Button { profile.pack(item, !done) } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: done ? "checkmark.circle.fill" : "circle")
+                            .font(.title2)
+                            .foregroundStyle(done ? Color.brand : Color.secondary)
+                        Text(item).strikethrough(done).foregroundStyle(done ? Color.secondary : Color.primary)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.vertical, 4)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(done ? .isSelected : [])
+            }
+        }
     }
 }

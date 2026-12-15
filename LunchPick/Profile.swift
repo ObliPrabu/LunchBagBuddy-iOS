@@ -30,6 +30,8 @@ final class Profile: ObservableObject {
             appearance.apply()
         }
     }
+    /// Goes up when a photo is saved, so screens redraw.
+    @Published var photoVersion = 0
     /// Goes up when the admin's foods and dishes arrive, so screens redraw.
     @Published var catalogVersion = 0
 
@@ -50,6 +52,36 @@ final class Profile: ObservableObject {
 
     @Published var liked: Set<String> { didSet { save(liked, key("liked")) } }
     @Published var disliked: Set<String> { didSet { save(disliked, key("disliked")) } }
+    /// New foods this kid is working up to, each as text (see `Tried`).
+    @Published var tries: Set<String> { didSet { save(tries, key("tries")) } }
+    /// Household-wide: only show the cheaper dishes.
+    @Published var budget: Bool = UserDefaults.standard.bool(forKey: "budget") {
+        didSet { defaults.set(budget, forKey: "budget") }
+    }
+
+    var tried: [String: Tried] { Dictionary(tries.compactMap(Tried.decode)) { first, _ in first } }
+
+    static var today: Int { Int(Date().timeIntervalSince1970 / 86_400) }
+
+    func offer(_ food: String, ate: Bool) {
+        let now = (tried[food] ?? Tried()).offered(ate: ate, Profile.today)
+        tries = tries.filter { !$0.hasPrefix("\(food):") }.union([now.encode(food)])
+    }
+
+    func stopTrying(_ food: String) { tries = tries.filter { !$0.hasPrefix("\(food):") } }
+
+    /// The lunchbox items ticked today; yesterday's ticks are forgotten.
+    var packed: Set<String> {
+        defaults.integer(forKey: "packedDay") == Profile.today ? Set(defaults.stringArray(forKey: "packed") ?? []) : []
+    }
+
+    func pack(_ item: String, _ on: Bool) {
+        var now = packed
+        if on { now.insert(item) } else { now.remove(item) }
+        defaults.set(Profile.today, forKey: "packedDay")
+        defaults.set(now.sorted(), forKey: "packed")
+        objectWillChange.send()
+    }
     /// Day of the week to dish name, for this kid.
     @Published var plan: [String: String] { didSet { defaults.set(plan, forKey: key("plan")) } }
     /// The shopping list is one for the household, as are its ticks.
@@ -99,6 +131,7 @@ final class Profile: ObservableObject {
         favorites = load("favorites")
         liked = load("liked")
         disliked = load("disliked")
+        tries = load("tries")
         plan = defaults.dictionary(forKey: key("plan")) as? [String: String] ?? [:]
     }
 
@@ -146,7 +179,7 @@ final class Profile: ObservableObject {
 
     // ---- the same on all your devices ----
 
-    private static let lists = ["blockedFoods", "blockedAllergens", "usual", "favorites", "liked", "disliked"]
+    private static let lists = ["blockedFoods", "blockedAllergens", "usual", "favorites", "liked", "disliked", "tries"]
 
     /// Everything that follows the account, in the shape Android uses too.
     func export() -> [String: Any] {
@@ -230,6 +263,7 @@ final class Profile: ObservableObject {
         favorites = []
         liked = []
         disliked = []
+        tries = []
         plan = [:]
         choose(kid)
     }
